@@ -1,7 +1,8 @@
 import workflow from './workflow.json' with { type: 'json' }
 import foldWorkflow from './folding-workflow.json' with { type: 'json' }
-import { Garment, FOLDS } from './garment.js'
-import { FOLD_NODES, foldSkills } from './folding.js'
+import { Garment } from './garment.js'
+import { DEFAULT_GARMENT, garmentSpec } from './garment-patterns.js'
+import { FOLD_HOME, FOLD_NODES, foldSkills } from './folding.js'
 import { ConveyorLine, LINE_NODES, conveyorGraph, lineSkills } from './conveyor.js'
 import { acceptsPort, planarPose, resolveBindings, toSe3 } from './graph.js'
 import { buildArtifact, extraNodes } from '../generation/design.js'
@@ -136,6 +137,12 @@ export function policyFor(mode, task = 'sorting', lineOptions={}) {
   if (!(mode in MODES)) throw Error('未知策略')
   if (!['sorting','folding','conveyor'].includes(task)) throw Error('未知任务')
   const graph = structuredClone(task === 'folding' ? foldWorkflow : workflow)
+  if (task === 'folding') {
+    const kind=lineOptions.garmentKind ?? DEFAULT_GARMENT
+    const spec=garmentSpec(kind)
+    graph.meta={...graph.meta,name:kind===DEFAULT_GARMENT?graph.meta.name:'fold_'+kind,
+      garment_kind:kind,garment_name:spec.name,fold_steps:spec.folds.map(f=>f.id)}
+  }
   if (mode === 'baseline') {
     graph.conditional_edges.grasp.mapping.missed = 'abort'
     delete graph.nodes.recover
@@ -171,9 +178,11 @@ export class Simulation {
     this.line=task==='conveyor'?new ConveyorLine(seed,this.goal,{...this.authored?.lineOptions,...lineOptions}):null
     if(this.line && this.authored) this.graph={...this.graph,meta:{...this.graph.meta,line_settings:this.line.settings}}
     this.parts = this.line?.parts ?? (task === 'sorting' ? makeLayout(seed,this.sortBy) : [])
-    this.fabric = task === 'folding' ? new Garment(seed) : null
+    this.fabric = task === 'folding' ? new Garment(seed,this.graph.meta.garment_kind) : null
     this.verifiedFolds = 0
-    this.tool = { ...HOME }
+    // Keep the T-shirt's recorded start pose. Park beside the mat for the new patterns.
+    this.home = this.fabric && this.fabric.kind!==DEFAULT_GARMENT ? FOLD_HOME : HOME
+    this.tool = { ...this.home }
     this.status = 'ready'
     this.node = null
     this.elapsed = 0
@@ -191,7 +200,7 @@ export class Simulation {
     this.problem = ''
   }
 
-  get total() { return this.fabric ? FOLDS.length : this.goal.rules.reduce((n,r)=>n+r.count,0) }
+  get total() { return this.fabric ? this.fabric.folds.length : this.goal.rules.reduce((n,r)=>n+r.count,0) }
   get count() { return this.fabric ? this.verifiedFolds : this.parts.filter(p => p.sorted).length }
   get targetLabel() {
     if (!this.target) return ''
@@ -248,7 +257,7 @@ export class Simulation {
     const node = this.graph.nodes[id]
     if (node.type === 'end') {
       this.status = node.status === 'success' ? 'done' : 'failed'
-      const success = this.fabric ? '短袖的三个折叠步骤均已通过复核' : '任务要求的工件均已通过入盒复核'
+      const success = this.fabric ? this.fabric.spec.name+'的 '+this.count+' 折均已通过复核' : '任务要求的工件均已通过入盒复核'
       this.note(id, this.status === 'done' ? success : this.problem || '策略已终止',
         this.status === 'done' ? 'success' : 'warning')
       return

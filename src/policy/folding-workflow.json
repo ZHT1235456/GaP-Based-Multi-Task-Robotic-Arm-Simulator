@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "meta": { "name": "fold_short_sleeve_shirt", "description": "Pinch and fold the two sides and the hem of a laid-out T-shirt, then verify each released fold." },
+  "meta": { "name": "fold_short_sleeve_shirt", "description": "Locate the next material grip in the selected garment's fold sequence, turn the cloth, and verify the released geometry." },
   "nodes": {
     "observe": {"type":"subgraph","ref":"locate"},
     "plan": {"type":"subgraph","ref":"approach"},

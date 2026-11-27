@@ -134,6 +134,19 @@
 .class-strip .scene-key { position:static; flex-wrap:wrap; gap:5px 12px; padding:0; border:0; background:none; font-size:12px; pointer-events:auto }
 .class-strip .scene-key span { gap:4px; white-space:nowrap }
 .class-strip .scene-key b { font-size:11px; color:#334e58 }
+.garment-choices { display:flex; flex-wrap:wrap; gap:5px; align-items:center; width:100% }
+.garment-choices[hidden] { display:none }
+.garment-choices>span { color:#475f67; font-size:12px; margin-right:3px }
+.garment-choices button { display:inline-flex; align-items:center; gap:5px; padding:4px 8px; border:1px solid #c7d3d1; border-radius:4px; background:#fff; color:#374d54; font:inherit; font-size:12px; line-height:1.3 }
+.garment-choices i { width:9px; height:9px; border-radius:50% }
+.garment-choices button[aria-pressed=true] { color:#174e4c; border-color:#477d76; background:#e6f1eb; font-weight:650 }
+.garment-choices button:disabled { cursor:default }
+.class-strip .fold-sequence { gap:5px 11px; font-size:11px; color:#546970 }
+.fold-sequence [aria-current=step],.fold-sequence .verified { color:#21635c }
+.class-strip .fold-sequence b { min-width:15px; padding:1px 2px; text-align:center; font:500 10px var(--mono); border:1px solid #c5d3d2; border-radius:3px }
+.class-strip .fold-sequence [aria-current=step] b { color:white; background:#285f60; border-color:#285f60 }
+.class-strip .fold-sequence .verified b { background:#e1efe7; border-color:#b0c9bd }
+.fold-recipe { padding-left:25px; line-height:1.8 }
 .shape-sample { width:17px; height:17px; color:#52777a; flex-shrink:0 }
 .color-sample { width:12px; height:12px; border-radius:50%; box-shadow:inset 0 0 0 1px #172b371f }
 #focusScene { gap:5px; white-space:nowrap }

@@ -22,12 +22,10 @@ export const TASKS = {
     criterion:'任务指定的工件全部通过入盒复核', model:'六种形状与六种颜色交叉配料。初检以 20 mm 和 45° 量化工件位姿，定位块与三角板允许 10° 夹持偏角，恢复分支会近距复测。',
   },
   folding: {
-    title:'短袖 T 恤折叠', action:'折叠', family:'柔性衣物', quantity:'3 次折叠',
-    summary:'平铺起步，依次内折两侧、上翻下摆。', cover:foldingCover,
+    title:'衣物折叠', action:'折叠', family:'柔性衣物', quantity:'5 款衣物',
+    summary:'按衣型捏取布边，逐折检查轮廓和层高。', cover:foldingCover,
     coverAlt:'机械夹爪提起平铺的青色棉质短袖衣料',
-    ready:'短袖已平铺，先从左侧袖口开始',
     progress:'已复核折数', total:3, nodes:FOLD_NODES, unit:'折',
-    legend:'<span><i class="cloth-swatch"></i>短袖衣片</span><span><i class="crease-swatch"></i>当前折线</span>',
-    criterion:'三次翻折均通过松爪后的几何复核', model:'平铺衣片采用折痕约束网格。布边初检分辨率为 22 mm，近距复测为 2 mm。捏取容差为 8 mm，折后平面对位容差为 12 mm。',
+    criterion:'所选衣型的每一折均通过松爪后的几何复核', model:'每款衣物使用独立裁片、抓取点和折线。布边初检分辨率为 22 mm，近距复测为 2 mm。',
   },
 }

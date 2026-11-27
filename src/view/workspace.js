@@ -217,8 +217,9 @@ function planView(host) {
       ctx.fillStyle='#e2eaed'
       ctx.fillRect(0,0,w,h)
       ctx.translate(w/2,h/2)
-      const px = Math.min(w/(BENCH.width+.09),h/(BENCH.depth+.10))*scale
+      const px = (sim.fabric?Math.min(w/.96,h/.82):Math.min(w/(BENCH.width+.09),h/(BENCH.depth+.10)))*scale
       ctx.scale(px,px)
+      if (sim.fabric) ctx.translate(-.12,0)
       ctx.fillStyle='#b2c0c7'
       ctx.fillRect(-BENCH.width/2,-BENCH.depth/2,BENCH.width,BENCH.depth)
       const staged=stagedParts(sim)

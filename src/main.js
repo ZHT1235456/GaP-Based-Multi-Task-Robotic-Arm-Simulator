@@ -6,6 +6,8 @@ import './authoring.css'
 import { Simulation, MODES } from './policy/simulation.js'
 import { controlEdges, dataEdges } from './policy/graph.js'
 import { createSeed } from './policy/workcell.js'
+import { DEFAULT_GARMENT, GARMENTS } from './policy/garment-patterns.js'
+import { PINCH_TOLERANCE } from './policy/garment.js'
 import { COLORS, basisNames, classTable, outlineOf } from './policy/catalog.js'
 import { BELT_SPEEDS, DEFAULT_LINE, lineSettings } from './policy/conveyor.js'
 import { createWorkspace } from './view/workspace.js'
@@ -25,6 +27,7 @@ const statuses = { ready: '就绪', running: '执行中', paused: '已暂停', d
 const storeKey = 'gap.workbench.trials.v1'
 let lineOptions={...DEFAULT_LINE}
 let sortBy='shape'
+let garmentKind=DEFAULT_GARMENT
 let sim = new Simulation(createSeed(),'feedback','conveyor',null,null,{...lineOptions,sortBy})
 let loadedArtifact=null
 const modeTitle=mode=>mode==='generated'?'生成策略':MODES[mode]
@@ -35,7 +38,8 @@ function readRecords() {
     const list = JSON.parse(localStorage.getItem(storeKey) || '[]')
     return Array.isArray(list) ? list.filter(r => r && Number.isInteger(r.seed) && (Object.hasOwn(MODES,r.mode) || (r.mode==='generated' && r.artifact && ['sorting','conveyor'].includes(r.task)))
       && Array.isArray(r.events) && Object.hasOwn(statuses,r.status) && Object.hasOwn(TASKS,r.task ?? 'sorting'))
-      .slice(0,40).map(r=>({...r,task:r.task ?? 'sorting'})) : []
+      .slice(0,40).map(r=>({...r,task:r.task ?? 'sorting',
+        ...(r.task==='folding'?{garmentKind:Object.hasOwn(GARMENTS,r.garmentKind)?r.garmentKind:DEFAULT_GARMENT}:{})})) : []
   } catch { return [] }
 }
 let records = readRecords()
@@ -45,6 +49,11 @@ function taskCard([id,task]) {
     <span class="task-copy"><span class="task-meta"><i aria-hidden="true"></i>${task.family}<span>·</span>${task.quantity}</span>
       <strong>${task.title}</strong><span class="task-summary">${task.summary}</span></span>
     <span class="cover"><img src="${task.cover}" alt="${task.coverAlt}" draggable="false"></span></button>`
+}
+
+function trialTitle(trial) {
+  if(trial.task==='folding') return (trial.fabric?.spec??GARMENTS[trial.garmentKind??DEFAULT_GARMENT]).name+'折叠'
+  return trial.authored?.taskText??trial.artifact?.taskText??TASKS[trial.task].title
 }
 
 document.querySelector('#app').innerHTML = `
@@ -89,7 +98,9 @@ document.querySelector('#app').innerHTML = `
             <span class="orbit-hint" id="orbitHint">${icon('hand',13)}拖动旋转 · 滚轮缩放</span>
           </div>
           <div class="class-strip"><label id="basisLabel">分类依据 <select id="sortBy" aria-label="分类依据">${Object.entries(basisNames).map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join('')}</select></label>
-            <div class="scene-key" id="legend" aria-label="类别与目标盒"></div></div>
+            <div id="garmentChoices" class="garment-choices" role="group" aria-label="选择衣型" hidden><span>衣型</span>
+              ${Object.entries(GARMENTS).map(([kind,spec])=>'<button type="button" data-garment="'+kind+'" aria-pressed="false"><i style="background:'+spec.color+'" aria-hidden="true"></i>'+spec.name+'</button>').join('')}
+            </div><div class="scene-key" id="legend" aria-label="类别与目标盒"></div></div>
           <div class="line-console" id="lineConsole" hidden>
             <div class="line-settings"><label>供料 <select id="lineRun" aria-label="供料模式"><option value="batch">单批</option><option value="continuous">连续供料</option></select></label>
             <label>带速 <select id="lineSpeed" aria-label="输送带速度">${BELT_SPEEDS.map(n=>'<option value="'+n+'">'+n+' mm/s</option>').join('')}</select></label></div>
@@ -165,6 +176,13 @@ $('taskInfo').onclick = () => {
     return
   }
   const task=TASKS[sim.task]
+  if(sim.fabric) {
+    const {spec,folds}=sim.fabric
+    const recipe=folds.map(f=>'<li>'+html(f.title)+'</li>').join('')
+    const mm=(spec.pinchTolerance??PINCH_TOLERANCE)*1000
+    setDialog(trialTitle(sim),'<p class="dialog-intro">在平铺的'+spec.name+'上依次完成 '+folds.length+' 折。</p><ol class="fold-recipe">'+recipe+'</ol><h3>验收条件</h3><p>每折松爪后检查整片衣物。最大平面对位误差及越线量均须在 12 mm 内，层高上限为 26 mm。</p><h3>仿真模型</h3><p>'+task.model+'本款捏取容差为 '+mm+' mm。</p>')
+    return
+  }
   setDialog(task.title,`<p class="dialog-intro">${task.summary}</p><h3>验收条件</h3>
     <p class="dialog-intro">${task.criterion}。</p><h3>仿真模型</h3><p class="dialog-intro">${task.model}</p>`)
 }
@@ -176,8 +194,14 @@ $('dialog').addEventListener('click', e => { if (e.target === $('dialog')) {
 function displayTask() {
   const task=TASKS[sim.task]
   $('basisLabel').hidden=Boolean(sim.fabric)
+  $('garmentChoices').hidden=!sim.fabric
+  $('legend').classList.toggle('fold-sequence',Boolean(sim.fabric))
+  $('legend').setAttribute('aria-label',sim.fabric?'折叠顺序':'类别与目标盒')
+  for(const button of $('garmentChoices').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed',String(button.dataset.garment===garmentKind))
+  }
   $('sortBy').value=sim.sortBy
-  $('legend').innerHTML=sim.fabric?task.legend:[...sim.goal.rules].sort((a,b)=>a.bin.localeCompare(b.bin)).map(r=>{
+  $('legend').innerHTML=sim.fabric?sim.fabric.folds.map((f,i)=>'<span data-fold="'+i+'"><b>'+(i+1)+'</b>'+html(f.title)+'</span>').join(''):[...sim.goal.rules].sort((a,b)=>a.bin.localeCompare(b.bin)).map(r=>{
     const entry=classTable(sim.sortBy)[r.kind]
     const mark=sim.sortBy==='color'?'<i class="color-sample" style="background:'+COLORS[r.kind].hex+'"></i>':shapeSample(r.kind)
     return '<span title="'+entry.name+' × '+r.count+' → '+r.bin+' 盒">'+mark+entry.name+' <b>→ '+r.bin+'</b></span>'
@@ -214,7 +238,7 @@ function shapeSample(kind) {
 function fresh(seed, mode = sim.mode, task = sim.task, artifact=loadedArtifact) {
   if(mode==='generated' && (!artifact||task!==(artifact.station??'sorting'))) mode='feedback'
   if(mode==='generated') sortBy=artifact.goal.sortBy??'classic'
-  sim = new Simulation(seed, mode, task, artifact,null,{...lineOptions,sortBy})
+  sim = new Simulation(seed, mode, task, artifact,null,{...lineOptions,sortBy,garmentKind})
   if(task!=='folding') authoring.selectStation(task,{...lineOptions,sortBy})
   displayTask()
   saved = false
@@ -248,6 +272,12 @@ $('navHistory').onclick = () => navigate('history')
 document.querySelectorAll('[data-task]').forEach(button => { button.onclick = () => {
   if (button.dataset.task!==sim.task && !sim.active) fresh(sim.seed,sim.mode,button.dataset.task)
 } })
+$('garmentChoices').onclick=e=>{
+  const button=e.target.closest('button[data-garment]')
+  if(!button || sim.active || button.dataset.garment===garmentKind) return
+  garmentKind=button.dataset.garment
+  fresh(sim.seed)
+}
 $('run').onclick = () => {
   if (sim.status === 'running') sim.pause()
   else if (sim.status === 'paused') sim.resume()
@@ -344,7 +374,7 @@ function inspectNode(id) {
 function showTrace(trial) {
   const live=trial===sim
   const nodes={...TASKS[trial.task].nodes,...extraNodes}
-  setDialog('执行轨迹',`<p class="trace-caption">${html(trial.authored?.taskText??trial.artifact?.taskText??TASKS[trial.task].title)} · #${html(seedText(trial.seed))} · ${html(modeTitle(trial.mode))}</p>
+  setDialog('执行轨迹',`<p class="trace-caption">${html(trialTitle(trial))} · #${html(seedText(trial.seed))} · ${html(modeTitle(trial.mode))}</p>
     ${trial.traceOffset?'<p class="trace-caption">显示最近的 '+trial.trace.length+' 次转移</p>':''}
     <div class="trace-list" data-offset="${trial.traceOffset??0}" ${live?'id="liveTrace"':''}>${trial.trace.map((row,i)=>traceItem(row,i+(trial.traceOffset??0),trial.task,nodes)).join('')}</div>`)
   if (live) $('dialogBody').scrollTop=$('dialogBody').scrollHeight
@@ -364,6 +394,7 @@ function finishRecord() {
   if (saved || !['done','failed','stopped'].includes(sim.status)) return
   saved = true
   records.unshift({ date:Date.now(), task:sim.task, seed:sim.seed, mode:sim.mode,sortBy:sim.sortBy, status:sim.status, count:sim.line?.totals.placed??sim.count,
+    ...(sim.fabric?{garmentKind:sim.fabric.kind}:{}),
     total:sim.total*(sim.line?.batch??1),...(sim.authored?{artifact:{version:1,taskText:sim.authored.taskText,design:sim.authored.design,station:sim.authored.station,lineOptions:sim.authored.lineOptions}}:{}),
     ...(sim.line?{lineOptions:sim.line.settings,lineStats:{...sim.line.totals,batch:sim.line.batch},traceOffset:sim.traceOffset,eventOffset:sim.eventOffset}:{}),
     time:sim.elapsed, retries:sim.retries, events:sim.events.map(e => ({ ...e })), trace:sim.trace.slice() })
@@ -385,13 +416,13 @@ function renderRecords() {
     <th>试验时间</th><th>任务</th><th>布局种子</th><th>策略</th><th>结果</th><th>进度</th><th>用时</th><th>重试</th><th>操作</th>
     </tr></thead><tbody>${records.map((r,i) => `<tr>
       <td>${html(new Date(r.date).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}))}</td>
-      <td class="trial-task" title="${html(r.artifact?.taskText??TASKS[r.task].title)}">${html(r.artifact?.taskText??TASKS[r.task].title)}${r.task!=='folding'?' · '+html(basisNames[r.sortBy??'classic']):''}${r.lineStats?'<small class="trial-line">'+html(r.lineOptions.speed)+' mm/s · 第 '+html(r.lineStats.batch)+' 批 · 漏分 '+html(r.lineStats.missed)+'</small>':''}</td><td class="mono">#${html(seedText(r.seed))}</td><td>${modeTitle(r.mode)}</td><td><span class="result ${html(r.status)}">${statuses[r.status]}</span></td>
+      <td class="trial-task" title="${html(trialTitle(r))}">${html(trialTitle(r))}${r.task!=='folding'?' · '+html(basisNames[r.sortBy??'classic']):''}${r.lineStats?'<small class="trial-line">'+html(r.lineOptions.speed)+' mm/s · 第 '+html(r.lineStats.batch)+' 批 · 漏分 '+html(r.lineStats.missed)+'</small>':''}</td><td class="mono">#${html(seedText(r.seed))}</td><td>${modeTitle(r.mode)}</td><td><span class="result ${html(r.status)}">${statuses[r.status]}</span></td>
       <td>${html(r.count)}/${html(r.total??TASKS[r.task].total)} ${TASKS[r.task].unit}</td><td class="mono">${clock(r.time)}</td><td class="mono">${html(r.retries)}</td><td class="row-actions">
       ${Array.isArray(r.trace) && r.trace.length ? '<button data-trace="'+i+'">轨迹</button>':''}<button data-log="${i}">日志</button><button data-replay="${i}" ${sim.active ? 'disabled title="停止当前试验后可复现"' : ''}>复现</button></td></tr>`).join('')}</tbody></table></div>`
   $('recordList').querySelectorAll('[data-trace]').forEach(b=>{b.onclick=()=>showTrace(records[Number(b.dataset.trace)])})
   $('recordList').querySelectorAll('[data-log]').forEach(b => { b.onclick = () => {
     const r=records[Number(b.dataset.log)]
-    setDialog(TASKS[r.task].title+' · #'+seedText(r.seed),logMarkup(r.events,r.task))
+    setDialog(trialTitle(r)+' · #'+seedText(r.seed),logMarkup(r.events,r.task))
   } })
   $('recordList').querySelectorAll('[data-replay]').forEach(b => { b.onclick = () => {
     const r=records[Number(b.dataset.replay)]
@@ -399,7 +430,8 @@ function renderRecords() {
       try{loadedArtifact=restoreArtifact(r.artifact)}catch(e){notify('无法复现：'+e.message);return}
     }
     if(r.task==='conveyor') lineOptions=lineSettings(r.lineOptions)
-    if(r.task!=='folding') sortBy=r.sortBy??'classic'
+    if(r.task==='folding') garmentKind=r.garmentKind
+    else sortBy=r.sortBy??'classic'
     fresh(r.seed,r.mode,r.task)
     navigate('work')
   } })
@@ -418,7 +450,7 @@ function comparePolicies() {
   const rows = Object.keys(MODES).map(mode => {
     let wins = 0, retries = 0, placed = 0
     for (let i=0; i<trials; i++) {
-      const trial = new Simulation((first+i-1)%999999+1, mode, sim.task,null,null,{...lineOptions,sortBy,continuous:false})
+      const trial = new Simulation((first+i-1)%999999+1, mode, sim.task,null,null,{...lineOptions,sortBy,garmentKind,continuous:false})
       trial.start()
       trial.tick(300)
       if (trial.status === 'done') wins++
@@ -428,7 +460,7 @@ function comparePolicies() {
     return { mode, wins, retries, placed }
   })
   const best = [...rows].sort((a,b) => b.wins-a.wins || b.placed-a.placed || a.retries-b.retries)[0]
-  setDialog('策略对照试验',`<p class="dialog-intro">${task.title}，两种策略各运行同样的 ${trials} 个布局。${task.criterion}才算完成。</p>
+  setDialog('策略对照试验',`<p class="dialog-intro">${html(trialTitle(sim))}，两种策略各运行同样的 ${trials} 个布局。${task.criterion}才算完成。</p>
     <div class="seed-range">${icon('seed',14)}${seedText(first)} – ${seedText(last)}</div>
     <table class="compare-table"><thead><tr><th>策略</th><th>完成布局</th><th>${task.progress}</th><th>重试</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${MODES[r.mode]}</td><td><b>${r.wins}</b> / ${trials}</td><td>${r.placed} / ${trials*sim.total}</td><td>${r.retries}</td></tr>`).join('')}
@@ -477,6 +509,15 @@ function refresh() {
     $('linePhase').dataset.hold=String(phase==='到位停带')
     $('linePhase').hidden=['paused','done','failed','stopped'].includes(status)
   }
+  if(sim.fabric) {
+    for(const button of $('garmentChoices').querySelectorAll('button')) button.disabled=sim.active
+    for(const step of $('legend').children) {
+      const n=Number(step.dataset.fold)
+      step.classList.toggle('verified',n<sim.count)
+      if(n===sim.count) step.setAttribute('aria-current','step')
+      else step.removeAttribute('aria-current')
+    }
+  }
   renderGraph(sim)
   setText('sorted',padded(sim.count))
   $('progress').setAttribute('aria-valuenow',sim.count)
@@ -485,7 +526,7 @@ function refresh() {
   setText('retries',sim.retries)
   const last = sim.events.at(-1)
   setText('lastTime',clock(last?.time || 0))
-  setText('lastMessage',last?.message || (sim.authored?goalText(sim.authored.goal):task.ready))
+  setText('lastMessage',last?.message || (sim.fabric?sim.fabric.spec.name+'已平铺，第一折为'+sim.fabric.folds[0].title:sim.authored?goalText(sim.authored.goal):task.ready))
   $('lastMessage').classList.toggle('warning',last?.level==='warning')
   const key = [sim.task,sim.seed,sim.events.length,sim.eventOffset,sim.mode].join('-')
   if (key !== lastLogKey && $('dialog').open && $('dialogTitle').textContent === '执行日志') {
