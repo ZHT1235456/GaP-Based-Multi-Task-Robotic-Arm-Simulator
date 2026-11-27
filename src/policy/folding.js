@@ -62,8 +62,9 @@ export const foldSkills = {
     s.pinch={dx,dz}
     const du=(dx*Math.cos(cloth.yaw)-dz*Math.sin(cloth.yaw))/cloth.scale
     const dv=(dx*Math.sin(cloth.yaw)+dz*Math.cos(cloth.yaw))/cloth.scale
-    // The actual crease inherits part of the measured edge localization error.
-    cloth.begin(s.count,.32*(s.target.axis==='u'?du:dv))
+    // Stiffer fabric transmits less lateral draw-in from an offset pinch.
+    const drawIn=.32*Math.min(1,cloth.material.flex)
+    cloth.begin(s.count,drawIn*(s.target.axis==='u'?du:dv))
     const path=t=>{
       const p=cloth.pickup(s.target,t)
       return {...p,x:p.x+dx,y:p.y+dy,z:p.z+dz}
@@ -76,7 +77,7 @@ export const foldSkills = {
       cloth.progress=t
       Object.assign(s.tool,path(t))
     })
-    s.move({gap:openPinch},.32)
+    s.move({gap:openPinch},.42,t=>{cloth.settled=t})
     return () => {
       cloth.release()
       s.pinch=null

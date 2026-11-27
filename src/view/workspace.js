@@ -53,7 +53,8 @@ function webglView(host, canvas, renderer) {
   scene.environmentIntensity = 0.60
   environment.dispose()
   generator.dispose()
-  scene.add(new T.HemisphereLight('#ffffff','#a7b6be',1.15))
+  const sky=new T.HemisphereLight('#ffffff','#a7b6be',1.15)
+  scene.add(sky)
   const light = new T.DirectionalLight('#fff6e4',2.32)
   light.position.set(-1.6,3.4,1.5)
   light.castShadow = true
@@ -154,8 +155,11 @@ function webglView(host, canvas, renderer) {
     draw(sim, changed) {
       if (task!==sim.task) {
         task=sim.task
-        light.position.set(...(sim.fabric ? [1.45,3.6,1.35] : [-1.6,3.4,1.5]))
-        light.shadow.intensity=sim.fabric ? .68 : 1
+        light.position.set(...(sim.fabric ? [2.2,1.55,-1.35] : [-1.6,3.4,1.5]))
+        light.shadow.intensity=sim.fabric ? .80 : 1
+        light.shadow.normalBias=sim.fabric ? .00055 : .0012
+        sky.intensity=sim.fabric ? .66 : 1.15
+        scene.environmentIntensity=sim.fabric ? .32 : .60
         setView(sim.fabric ? 'cloth' : 'iso')
       }
       controls.update()

@@ -2,7 +2,7 @@
 
 **GaP-Based Multi-Task Robotic Arm Simulator** 是一款 Windows 桌面仿真软件。可以让机械臂分拣随机摆放的工件、从流水线上取件，也可以观察夹爪怎样捏起布边，折叠短袖、衬衫、背心、长裤和半裙。分拣工位支持输入中文任务，在本机生成计算图和 Python 判定代码，再用仿真反馈修订策略。
 
-[下载 Windows 版 v0.2.0](https://github.com/ZHT1235456/GaP-Based-Multi-Task-Robotic-Arm-Simulator/releases/tag/v0.2.0) · [阅读软件开发日志](docs/development-log.pdf) · [查看 LaTeX 源文件](docs/development-log.tex)
+[下载 Windows 版 v0.2.1](https://github.com/ZHT1235456/GaP-Based-Multi-Task-Robotic-Arm-Simulator/releases/tag/v0.2.1) · [阅读软件开发日志](docs/development-log.pdf) · [查看 LaTeX 源文件](docs/development-log.tex)
 
 ![软件工作台实拍。左侧是机械臂、随机工件和六个料盒，右侧是当前执行的 GaP 计算图。](docs/figures/workbench.png)
 
@@ -30,6 +30,10 @@
 ## 在工位上折衣服
 
 选择「衣物折叠」，在画面下方切换衣型，再点击「开始折叠」。黄色虚线标出当前折线。「衣片特写」可以观察夹爪带动哪片布料，「俯视」便于查看折后轮廓。每次松爪后，计算图复核衣片的平面对位误差、越线量和层高。
+
+五款衣物使用平针、平纹、斜纹和罗纹面料。夹爪抬起布边时，靠近夹点的部分先弯起，远端仍贴近台面。松爪时，布面落在下方已有的衣层上。
+
+![相同布局、视角和仿真时刻下，旧版与新版翻折短袖下摆的动作对照。](docs/figures/cloth-fold.webp)
 
 | 衣型 | 折叠顺序 |
 | --- | --- |

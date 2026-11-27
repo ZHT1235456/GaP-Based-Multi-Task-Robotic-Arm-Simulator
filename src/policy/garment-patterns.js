@@ -43,24 +43,24 @@ const skirtOutline=[
 const knee=.120,kneeEdge=mix(.140,.119,(knee+.080)/(.292+.080))
 
 export const GARMENTS={
-  tshirt:{name:'短袖 T 恤',color:'#287479',reverse:'#71a6a1',layerStep:.0026,folds:FOLDS},
-  shirt:{name:'长袖衬衫',color:'#527eaa',reverse:'#9ab7cf',pinchTolerance:.004,layerStep:.0019,outline:shirtOutline,folds:[
+  tshirt:{name:'短袖 T 恤',color:'#287479',reverse:'#438784',layerStep:.0026,folds:FOLDS},
+  shirt:{name:'长袖衬衫',color:'#527eaa',reverse:'#6990b3',pinchTolerance:.004,layerStep:.0019,outline:shirtOutline,folds:[
     fold('left-cuff','左袖回折','u',-1,-.212,-.3335,-.0265,[-.158,-.054]),
     fold('right-cuff','右袖回折','u',1,.212,.3335,-.0265,[-.158,-.054]),
     fold('left-panel','左衣身内折','u',-1,-.079,-.138,.11,[-.232,.229]),
     fold('right-panel','右衣身内折','u',1,.079,.138,.11,[-.232,.229]),
     fold('hem','下摆上翻','v',1,.012,0,.247,[-.078,.078]),
   ]},
-  tank:{name:'无袖背心',color:'#af604e',reverse:'#d99d85',layerStep:.0023,outline:tankOutline,folds:[
+  tank:{name:'无袖背心',color:'#af604e',reverse:'#b9715e',layerStep:.0023,outline:tankOutline,folds:[
     fold('side','两侧对齐','u',-1,0,-.150,.232,[-.158,.230]),
     fold('hem','下摆上翻','v',1,-.002,-.120,.232,[.001,.138]),
   ]},
-  trousers:{name:'长裤',color:'#364e74',reverse:'#7989a0',layerStep:.0030,outline:trouserOutline,folds:[
+  trousers:{name:'长裤',color:'#364e74',reverse:'#475e80',layerStep:.0030,outline:trouserOutline,folds:[
     fold('legs','裤腿对齐','u',-1,0,-.085,.292,[-.261,-.029]),
     fold('ankles','裤脚上折','v',1,knee,-.085,.292,[.041,kneeEdge]),
     fold('knees','膝部折向裤腰','v',1,-.059,-kneeEdge,knee,[.002,.139]),
   ]},
-  skirt:{name:'A 字半裙',color:'#b68138',reverse:'#dbc491',layerStep:.0022,outline:skirtOutline,folds:[
+  skirt:{name:'A 字半裙',color:'#b68138',reverse:'#c39759',layerStep:.0022,outline:skirtOutline,folds:[
     fold('left-panel','左裙幅内折','u',-1,-.074,-.222,.186,[-.214,.220]),
     fold('right-panel','右裙幅内折','u',1,.074,.222,.186,[-.214,.220]),
     fold('hem','裙摆上折','v',1,.009,0,.226,[-.073,.073]),
@@ -126,7 +126,7 @@ function cutsFor(outline,spec,axis) {
   const cuts=[...new Set(levels.map(x=>Math.round(x*1e7)/1e7))].sort((a,b)=>a-b)
   const result=[cuts[0]]
   for(let i=1;i<cuts.length;i++) {
-    const n=Math.ceil((cuts[i]-cuts[i-1])/.016)
+    const n=Math.ceil((cuts[i]-cuts[i-1])/.010)
     for(let j=1;j<=n;j++) result.push(mix(cuts[i-1],cuts[i],j/n))
   }
   return result
@@ -182,4 +182,41 @@ const meshes=new Map([[DEFAULT_GARMENT,SHIRT]])
 export function garmentTopology(kind=DEFAULT_GARMENT) {
   if(!meshes.has(kind)) meshes.set(kind,cutPattern(garmentSpec(kind)))
   return meshes.get(kind)
+}
+
+// Exclude internal panel seams from the rim, including mismatched row spacing
+// where the original T-shirt sleeves meet the torso.
+const hems=new Map()
+export function garmentHem(kind) {
+  if(hems.has(kind)) return hems.get(kind)
+  const {vertices,indices}=garmentTopology(kind),n=vertices.length
+  const outline=garmentSpec(kind).outline??[
+    ...Array.from({length:65},(_,i)=>{const u=-.155+.31*i/64;return [u,neckline(u)]}),
+    [.277,-.153],[.242,-.071],[.155,-.1],[.155,.252],[-.155,.252],[-.155,-.1],[-.242,-.071],[-.277,-.153],
+  ]
+  const segments=outline.map(([x,z],i)=>{
+    const [u,v]=outline[(i+1)%outline.length],dx=u-x,dz=v-z
+    return {x,z,dx,dz,lengthSq:dx*dx+dz*dz}
+  })
+  function distance(u,v) {
+    let best=Infinity
+    for(const s of segments) {
+      const x=u-s.x,z=v-s.z,t=Math.max(0,Math.min(1,(x*s.dx+z*s.dz)/s.lengthSq))
+      best=Math.min(best,(x-t*s.dx)**2+(z-t*s.dz)**2)
+    }
+    return Math.sqrt(best)
+  }
+  const open=new Map()
+  for(let i=0;i<indices.length;i+=3) for(let j=0;j<3;j++) {
+    const a=indices[i+j],b=indices[i+(j+1)%3],key=Math.min(a,b)*n+Math.max(a,b)
+    if(open.has(key)) open.delete(key)
+    else open.set(key,[a,b])
+  }
+  const edges=[...open.values()].filter(([a,b])=>{
+    const p=vertices[a],q=vertices[b]
+    return distance((p.u+q.u)/2,(p.v+q.v)/2)<.0006
+  })
+  const result={edges,weight:vertices.map(p=>Math.max(0,1-distance(p.u,p.v)/.008))}
+  hems.set(kind,result)
+  return result
 }

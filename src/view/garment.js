@@ -1,6 +1,10 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { MAT_TOP, neckline } from '../policy/garment.js'
+import { finishFabricMaps } from './fabric-maps.js'
+import { garmentHem } from '../policy/garment-patterns.js'
+import { drawClothPlan } from './cloth-plan.js'
+import { garmentSewing, SEWING_TINTS } from '../policy/sewing.js'
 
 const mat={x:.129,width:.90,depth:.76}
 const textureU=u=>(u+.36)/.72
@@ -8,38 +12,49 @@ const textureV=v=>(v+.28)/.59
 const faces=new Map()
 
 // Sew the surface details in rest coordinates; UVs keep them attached as the fabric folds.
-function fabricCanvas(kind,spec,back=false) {
+function fabricMaps(kind,spec,back=false) {
   const key=kind+(back?'/back':'/front')
   if(faces.has(key)) return faces.get(key)
   const canvas=document.createElement('canvas')
-  const size=768
+  const size=896
   canvas.width=canvas.height=size
-  const g=canvas.getContext('2d'),px=u=>textureU(u)*size,py=v=>textureV(v)*size
+  const sewing=document.createElement('canvas')
+  sewing.width=sewing.height=size
+  const g=canvas.getContext('2d',{willReadFrequently:true}),h=sewing.getContext('2d',{willReadFrequently:true})
+  const px=u=>textureU(u)*size,py=v=>textureV(v)*size
+  h.fillStyle='#666';h.fillRect(0,0,size,size)
   g.fillStyle=back?spec.reverse:spec.color
   g.fillRect(0,0,size,size)
-  g.fillStyle='#fff1'
-  for(let x=0;x<size;x+=kind==='tank'?4:6) g.fillRect(x,0,1,size)
-  g.fillStyle='#142c3714'
-  for(let y=0;y<size;y+=4) g.fillRect(0,y,size,1)
-  const light=kind==='trousers'?'#e2bd87':'#e1d9c9'
+  const light=kind==='trousers'?'#b49a72':'#bcb9a8'
   const dark=kind==='skirt'?'#76511e':'#203946'
-  function path(points) {
-    g.beginPath()
-    points.forEach(([u,v],i)=>i?g.lineTo(px(u),py(v)):g.moveTo(px(u),py(v)))
+  function path(points,ctx=g) {
+    ctx.beginPath()
+    points.forEach(([u,v],i)=>i?ctx.lineTo(px(u),py(v)):ctx.moveTo(px(u),py(v)))
   }
-  function seam(points,color,width=1.5,dash=[]) {
+  function seam(points,color,width=1.5,dash=[],raised=true) {
     path(points)
     g.strokeStyle=color
     g.lineWidth=width
     g.lineJoin='round'
     g.setLineDash(dash)
     g.stroke()
+    if(!raised) return
+    path(points,h)
+    h.strokeStyle=dash.length?'#868686':'#929292'
+    h.lineJoin='round';h.lineWidth=width+.6;h.setLineDash(dash);h.stroke()
   }
   function panel(points,color) {
     path(points)
     g.closePath()
+    g.save()
+    g.shadowColor='#172c3259';g.shadowBlur=2.5;g.shadowOffsetY=1.4
     g.fillStyle=color
     g.fill()
+    g.restore()
+    path(points,h);h.closePath()
+    h.save()
+    h.shadowColor='#999';h.shadowBlur=2;h.fillStyle='#ababab';h.fill()
+    h.restore()
   }
   function button(u,v,r) {
     const x=px(u),y=py(v)
@@ -50,6 +65,9 @@ function fabricCanvas(kind,spec,back=false) {
     g.fillStyle='#6d6c63'
     g.fillRect(x-1.3,y-.5,.8,1)
     g.fillRect(x+.5,y-.5,.8,1)
+    const crown=h.createRadialGradient(x,y,r*.15,x,y,r+1)
+    crown.addColorStop(0,'#f2f2f2');crown.addColorStop(.7,'#dadada');crown.addColorStop(1,'#777')
+    h.fillStyle=crown;h.beginPath();h.arc(x,y,r+1,0,2*Math.PI);h.fill()
   }
   if(kind==='tshirt') {
     const collar=Array.from({length:55},(_,i)=>{
@@ -66,7 +84,7 @@ function fabricCanvas(kind,spec,back=false) {
   } else if(kind==='shirt') {
     for(let i=-34;i<=34;i++) {
       const u=i*.010
-      seam([[u,-.255],[u,.255]],'#d4e5fa2d',1.7)
+      seam([[u,-.255],[u,.255]],'#ced9e522',1.2,[],false)
     }
     if(back) seam([[-.144,-.172],[0,-.156],[.144,-.172]],dark,2)
     else {
@@ -80,7 +98,7 @@ function fabricCanvas(kind,spec,back=false) {
       seam([[.042,-.119],[.102,-.119]],light,1.3)
       for(const s of [-1,1]) {
         const collar=[[0,-.214],[s*.048,-.245],[s*.083,-.232],[s*.047,-.175],[s*.012,-.207]]
-        panel(collar,'#98b4cb')
+        panel(collar,'#678baa')
         seam(collar,'#4b6d8b',2)
       }
     }
@@ -130,8 +148,9 @@ function fabricCanvas(kind,spec,back=false) {
     const hem=spec.outline.slice(4,13)
     for(const inset of [.005,.010]) seam(hem.map(([u,v])=>[u,v-inset]),light,1.3,[4,2])
   }
-  faces.set(key,canvas)
-  return canvas
+  const maps=finishFabricMaps(canvas,sewing,kind,back)
+  faces.set(key,maps)
+  return maps
 }
 
 function guidePoints(fold) {
@@ -139,24 +158,73 @@ function guidePoints(fold) {
 }
 
 function clothSurface(cloth) {
-  const {vertices,indices}=cloth.topology
-  const geometry=new T.BufferGeometry()
-  const position=new T.BufferAttribute(new Float32Array(vertices.length*3),3)
-  position.setUsage(T.DynamicDrawUsage)
-  geometry.setAttribute('position',position)
-  geometry.setAttribute('uv',new T.Float32BufferAttribute(vertices.flatMap(p=>[textureU(p.u),1-textureV(p.v)]),2))
-  geometry.setIndex(indices)
-  const group=new T.Group()
-  for(const side of [T.FrontSide,T.BackSide]) {
-    const map=new T.CanvasTexture(fabricCanvas(cloth.kind,cloth.spec,side===T.BackSide))
+  const {vertices,indices}=cloth.topology,n=vertices.length,hem=garmentHem(cloth.kind)
+  const centre=new T.BufferGeometry()
+  const middle=new T.BufferAttribute(new Float32Array(3*n),3)
+  centre.setAttribute('position',middle);centre.setIndex(indices)
+  const shell=new T.BufferGeometry()
+  const position=new T.BufferAttribute(new Float32Array(6*n),3).setUsage(T.DynamicDrawUsage)
+  shell.setAttribute('position',position)
+  const uv=vertices.flatMap(p=>[textureU(p.u),1-textureV(p.v)])
+  shell.setAttribute('uv',new T.Float32BufferAttribute([...uv,...uv],2))
+  const faces=[...indices]
+  for(let i=0;i<indices.length;i+=3) faces.push(n+indices[i],n+indices[i+2],n+indices[i+1])
+  for(const [a,b] of hem.edges) faces.push(a,a+n,b+n,a,b+n,b)
+  shell.setIndex(faces)
+  shell.addGroup(0,indices.length,0)
+  shell.addGroup(indices.length,indices.length,1)
+  shell.addGroup(2*indices.length,hem.edges.length*6,2)
+  const materials=[false,true].map(back=>{
+    const maps=fabricMaps(cloth.kind,cloth.spec,back)
+    const map=new T.CanvasTexture(maps.color),normalMap=new T.CanvasTexture(maps.normal)
     map.colorSpace=T.SRGBColorSpace
-    map.anisotropy=4
-    const surface=new T.Mesh(geometry,new T.MeshStandardMaterial({map,roughness:.94,metalness:0,side}))
-    surface.frustumCulled=false
-    surface.castShadow=surface.receiveShadow=true
-    group.add(surface)
+    map.anisotropy=normalMap.anisotropy=4
+    return new T.MeshPhysicalMaterial({map,normalMap,roughness:.89,metalness:0,
+      specularIntensity:.23,sheen:.34,sheenColor:'#9b9e98',sheenRoughness:.88})
+  })
+  materials.push(new T.MeshStandardMaterial({color:new T.Color(cloth.spec.color).multiplyScalar(.72),roughness:1}))
+  const sewn=garmentSewing(cloth),trim=new T.BufferGeometry()
+  const trimPosition=new T.BufferAttribute(new Float32Array(sewn.points.length*3),3).setUsage(T.DynamicDrawUsage)
+  trim.setAttribute('position',trimPosition)
+  trim.setAttribute('uv',new T.Float32BufferAttribute(sewn.vertices.flatMap(p=>[textureU(p.s),1-textureV(p.t)]),2))
+  trim.setIndex(sewn.indices)
+  const trims=sewn.groups.map(({start,count,type},i)=>{
+    trim.addGroup(start,count,i)
+    const material=materials[type==='band'?0:1].clone()
+    material.color.set(SEWING_TINTS[type])
+    if(type==='label') material.map=null
+    material.side=T.DoubleSide
+    return material
+  })
+  const mesh=new T.Group()
+  for(const part of [new T.Mesh(shell,materials),new T.Mesh(trim,trims)]) {
+    part.frustumCulled=false;part.castShadow=part.receiveShadow=true
+    mesh.add(part)
   }
-  return {group,geometry,position}
+  return {mesh,centres:middle.array,trim:trimPosition.array,update(fabric) {
+    for(let i=0;i<n;i++) {
+      const p=fabric.sampleVertex(i)
+      middle.setXYZ(i,p.u,p.y,p.v)
+    }
+    centre.computeVertexNormals()
+    const normals=centre.getAttribute('normal').array,points=middle.array
+    for(let i=0;i<n;i++) {
+      const j=3*i,half=fabric.material.thickness*(.50+.53*hem.weight[i])
+      const dx=normals[j]*half,dy=normals[j+1]*half,dz=normals[j+2]*half
+      const x=points[j],y=points[j+1],z=points[j+2]
+      position.setXYZ(i,x+dx,Math.max(.0001,y+dy),z+dz)
+      position.setXYZ(i+n,x-dx,Math.max(.0001,y-dy),z-dz)
+    }
+    position.needsUpdate=true
+    shell.computeVertexNormals()
+    const trimRest=garmentSewing(fabric).points
+    for(let i=0;i<trimRest.length;i++) {
+      const p=fabric.deformPoint(trimRest[i])
+      trimPosition.setXYZ(i,p.u,p.y,p.v)
+    }
+    trimPosition.needsUpdate=true
+    trim.computeVertexNormals()
+  }}
 }
 
 export function makeGarmentStation(scene) {
@@ -180,46 +248,53 @@ export function makeGarmentStation(scene) {
   station.add(garment)
   const surfaces=new Map()
   let activeSurface=null
-  const lineGeometry=new T.BufferGeometry()
-  lineGeometry.setAttribute('position',new T.Float32BufferAttribute([0,0,0,0,0,0],3))
+  const lineGeometry=new T.BufferGeometry(),segments=36
+  const heights=new Float32Array(segments+1)
+  lineGeometry.setAttribute('position',new T.BufferAttribute(new Float32Array((segments+1)*3),3))
   const guide=new T.Line(lineGeometry,new T.LineDashedMaterial({
     color:'#ffd28a',dashSize:.014,gapSize:.008,toneMapped:false,
   }))
   guide.frustumCulled=false
   garment.add(guide)
-  let previous=null, revision=-1, progress=-1
+  let previous=null,revision=-1,progress=-1,settled=-1,guided
   return sim=>{
     const cloth=sim.fabric
     station.visible=Boolean(cloth)
     if (!cloth) return
     if (previous?.kind!==cloth.kind) {
-      if (activeSurface) garment.remove(activeSurface.group)
+      if (activeSurface) garment.remove(activeSurface.mesh)
       if (!surfaces.has(cloth.kind)) surfaces.set(cloth.kind,clothSurface(cloth))
       activeSurface=surfaces.get(cloth.kind)
-      garment.add(activeSurface.group)
+      garment.add(activeSurface.mesh)
     }
-    if (previous!==cloth || revision!==cloth.revision || progress!==cloth.progress) {
+    const moved=previous!==cloth || revision!==cloth.revision || progress!==cloth.progress || settled!==cloth.settled
+    if (moved) {
       garment.position.set(cloth.x,MAT_TOP,cloth.z)
       garment.scale.setScalar(cloth.scale)
       garment.rotation.y=cloth.yaw
-      const {geometry,position}=activeSurface
-      for (let i=0; i<cloth.vertices.length; i++) {
-        const p=cloth.sampleVertex(i)
-        position.setXYZ(i,p.u,p.y,p.v)
-      }
-      position.needsUpdate=true
-      geometry.computeVertexNormals()
+      activeSurface.update(cloth)
+      settled=cloth.settled
       previous=cloth
       revision=cloth.revision
       progress=cloth.progress
     }
     const fold=cloth.folds[sim.count]
     guide.visible=Boolean(fold) && sim.status!=='failed'
-    if (guide.visible) {
-      const ends=guidePoints(fold)
-      ends.forEach((p,i)=>guide.geometry.attributes.position.setXYZ(i,p.u,.012+sim.count*.004,p.v))
+    if (guide.visible && (moved || guided!==fold)) {
+      const [lo,hi]=fold.span,axis=fold.axis==='u'?0:2,along=2-axis,step=(hi-lo)/segments
+      heights.fill(.001)
+      for(const xyz of [activeSurface.centres,activeSurface.trim]) for(let i=0;i<xyz.length;i+=3) {
+        if(Math.abs(xyz[i+axis]-fold.line)>.013 || xyz[i+1]>.043) continue
+        const k=Math.round((xyz[i+along]-lo)/step)
+        for(let j=Math.max(0,k-1);j<=Math.min(segments,k+1);j++) heights[j]=Math.max(heights[j],xyz[i+1])
+      }
+      for(let i=0;i<=segments;i++) {
+        const a=lo+i*step
+        lineGeometry.attributes.position.setXYZ(i,axis===0?fold.line:a,heights[i]+.0027,axis===0?a:fold.line)
+      }
       guide.geometry.attributes.position.needsUpdate=true
       guide.computeLineDistances()
+      guided=fold
     }
   }
 }
@@ -228,8 +303,7 @@ export function drawGarmentPlan(ctx,sim) {
   const cloth=sim.fabric
   ctx.fillStyle='#687b87'
   ctx.fillRect(mat.x-mat.width/2,-mat.depth/2,mat.width,mat.depth)
-  if (!cloth.applied.length && !cloth.active) drawFlatDetails(ctx,cloth)
-  else drawFoldedPlan(ctx,cloth)
+  drawClothPlan(ctx,cloth,fabricMaps)
   if (sim.count<cloth.folds.length && sim.status!=='failed') {
     const ends=guidePoints(cloth.folds[sim.count]).map(p=>cloth.world({...p,y:0}))
     ctx.save()
@@ -242,41 +316,4 @@ export function drawGarmentPlan(ctx,sim) {
     ctx.stroke()
     ctx.restore()
   }
-}
-
-function drawFoldedPlan(ctx,cloth) {
-  const {vertices,indices}=cloth.topology
-  const points=vertices.map((_,i)=>cloth.world(cloth.sampleVertex(i)))
-  const triangles=[]
-  for (let i=0; i<indices.length; i+=3) {
-    const a=points[indices[i]], b=points[indices[i+1]], c=points[indices[i+2]]
-    triangles.push({a,b,c,height:a.y+b.y+c.y})
-  }
-  triangles.sort((a,b)=>a.height-b.height)
-  for (const {a,b,c} of triangles) {
-    const normal=(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x)
-    ctx.fillStyle=normal<0?cloth.spec.color:cloth.spec.reverse
-    ctx.beginPath()
-    ctx.moveTo(a.x,a.z)
-    ctx.lineTo(b.x,b.z)
-    ctx.lineTo(c.x,c.z)
-    ctx.fill()
-  }
-}
-
-function drawFlatDetails(ctx,cloth) {
-  const outline=cloth.spec.outline??[
-    ...Array.from({length:45},(_,i)=>{const u=-.155+.31*i/44;return [u,neckline(u)]}),
-    [.277,-.153],[.242,-.071],[.155,-.1],[.155,.252],[-.155,.252],[-.155,-.1],[-.242,-.071],[-.277,-.153],
-  ]
-  ctx.save()
-  ctx.translate(cloth.x,cloth.z)
-  ctx.rotate(-cloth.yaw)
-  ctx.scale(cloth.scale,cloth.scale)
-  ctx.beginPath()
-  outline.forEach(([u,v],i)=>i?ctx.lineTo(u,v):ctx.moveTo(u,v))
-  ctx.closePath()
-  ctx.clip()
-  ctx.drawImage(fabricCanvas(cloth.kind,cloth.spec),-.36,-.28,.72,.59)
-  ctx.restore()
 }
