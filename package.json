@@ -1,0 +1,25 @@
+{
+  "name": "gap-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "desktop": "tauri dev",
+    "release": "tauri build --no-bundle && node scripts/publish.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.2.0",
+    "@fontsource/ibm-plex-mono": "^5.2.0",
+    "@lezer/python": "^1.1.20",
+    "@tauri-apps/api": "^2.0.0",
+    "fflate": "^0.8.3",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.6",
+    "vite": "^8.4.0"
+  }
+}

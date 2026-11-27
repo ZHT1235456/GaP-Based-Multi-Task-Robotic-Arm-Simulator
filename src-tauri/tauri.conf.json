@@ -1,0 +1,30 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "基于GaP的机械臂多任务模拟",
+  "version": "0.1.0",
+  "identifier": "cn.gaplab.armworkbench",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [{
+      "label": "main",
+      "title": "基于GaP的机械臂多任务模拟",
+      "width": 1180,
+      "height": 760,
+      "minWidth": 720,
+      "minHeight": 520,
+      "center": true,
+      "resizable": true,
+      "fullscreen": true,
+      "backgroundColor": "#eef2f4"
+    }],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://openrouter.ai; worker-src 'self' blob:"
+    }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+}

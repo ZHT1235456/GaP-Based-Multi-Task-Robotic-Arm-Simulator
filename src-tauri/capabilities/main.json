@@ -1,0 +1,10 @@
+{
+  "identifier": "workbench-window",
+  "description": "Switch the workbench window between desktop and fullscreen.",
+  "windows": ["main"],
+  "permissions": [
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-close"
+  ]
+}

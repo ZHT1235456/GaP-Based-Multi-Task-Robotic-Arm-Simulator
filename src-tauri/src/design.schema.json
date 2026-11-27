@@ -1,0 +1,28 @@
+{
+  "type":"object",
+  "additionalProperties":false,
+  "required":["unsupported","rules","priority","links","bin_expr","gate_expr","reason"],
+  "properties":{
+    "unsupported":{"type":"string"},
+    "rules":{"type":"array","items":{
+      "type":"object","additionalProperties":false,"required":["kind","bin","count"],
+      "properties":{
+        "kind":{"type":"string","enum":["flange","block","nut","gear","triangle","sleeve","orange","green","yellow","blue","purple","red"]},
+        "bin":{"type":"string","enum":["A","B","C","D","E","F"]},
+        "count":{"type":"integer","enum":[1,2,3]}
+      }
+    }},
+    "priority":{"type":"string","enum":["nearest","flange","block","nut","gear","triangle","sleeve","orange","green","yellow","blue","purple","red"]},
+    "links":{"type":"array","items":{
+      "type":"object","additionalProperties":false,"required":["from","exit","to"],
+      "properties":{
+        "from":{"type":"string","enum":["observe","classify","plan","grasp","transfer","verify","recover","gate"]},
+        "exit":{"type":"string","enum":["found","clear","routed","aligned","held","missed","released","inside","localized","direct","refine"]},
+        "to":{"type":"string","enum":["observe","classify","plan","grasp","transfer","verify","recover","gate","abort","done"]}
+      }
+    }},
+    "bin_expr":{"type":"string"},
+    "gate_expr":{"type":"string"},
+    "reason":{"type":"string"}
+  }
+}

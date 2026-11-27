@@ -1,0 +1,54 @@
+{
+  "version": 3,
+  "meta": { "name": "fold_short_sleeve_shirt", "description": "Pinch and fold the two sides and the hem of a laid-out T-shirt, then verify each released fold." },
+  "nodes": {
+    "observe": {"type":"subgraph","ref":"locate"},
+    "plan": {"type":"subgraph","ref":"approach"},
+    "grasp": {"type":"subgraph","ref":"pinch"},
+    "transfer": {"type":"subgraph","ref":"turn"},
+    "verify": {"type":"subgraph","ref":"inspect"},
+    "recover": {"type":"subgraph","ref":"remeasure"},
+    "done": {"type":"end","status":"success"},
+    "abort": {"type":"end","status":"failure"}
+  },
+  "edges": [["START","observe"]],
+  "conditional_edges": {
+    "observe": {"router_field":"exit","mapping":{"found":"plan","clear":"done","fault":"abort"}},
+    "plan": {"router_field":"exit","mapping":{"aligned":"grasp","unreachable":"abort","fault":"abort"}},
+    "grasp": {"router_field":"exit","mapping":{"held":"transfer","missed":"recover","fault":"abort"}},
+    "transfer": {"router_field":"exit","mapping":{"released":"verify","fault":"abort"}},
+    "verify": {"router_field":"exit","mapping":{"matched":"observe","misaligned":"abort","fault":"abort"}},
+    "recover": {"router_field":"exit","mapping":{"localized":"plan","exhausted":"abort","fault":"abort"}}
+  },
+  "subgraphs": {
+    "locate": {
+      "outputs":{"target_pose":{"$ref":"call.target_pose"}},
+      "skill":"garment-perception","nodes":{"call":{"type":"tool","tool":"fabric.locate_edge"}},
+      "edges":[["START","call"],["call","END"]],"exit":{"router_field":"outcome","success_values":["found","clear"]},"on_error":"fault"
+    },
+    "approach": {
+      "inputs":{"target_pose":"Se3Pose"},
+      "skill":"garment-motion","nodes":{"call":{"type":"tool","tool":"fabric.approach_edge","inputs":{"target_pose":{"$ref":"in.target_pose"}}}},
+      "edges":[["START","call"],["call","END"]],"exit":{"router_field":"outcome","success_values":["aligned","unreachable"]},"on_error":"fault"
+    },
+    "pinch": {
+      "outputs":{"grip_offset":{"$ref":"call.grip_offset"}},
+      "skill":"garment-grasp","nodes":{"call":{"type":"tool","tool":"fabric.pinch_edge"}},
+      "edges":[["START","call"],["call","END"]],"exit":{"router_field":"outcome","success_values":["held","missed"]},"on_error":"fault"
+    },
+    "turn": {
+      "inputs":{"grip_offset":"Vec3"},
+      "skill":"garment-motion","nodes":{"call":{"type":"tool","tool":"fabric.turn_and_release","inputs":{"grip_offset":{"$ref":"in.grip_offset"}}}},
+      "edges":[["START","call"],["call","END"]],"exit":{"router_field":"outcome","success_values":["released"]},"on_error":"fault"
+    },
+    "inspect": {
+      "skill":"garment-verification","nodes":{"call":{"type":"tool","tool":"fabric.measure_fold"}},
+      "edges":[["START","call"],["call","END"]],"exit":{"router_field":"outcome","success_values":["matched","misaligned"]},"on_error":"fault"
+    },
+    "remeasure": {
+      "outputs":{"target_pose":{"$ref":"call.target_pose"}},
+      "skill":"garment-perception","nodes":{"call":{"type":"tool","tool":"fabric.refine_keypoint"}},
+      "edges":[["START","call"],["call","END"]],"exit":{"router_field":"outcome","success_values":["localized","exhausted"]},"on_error":"fault"
+    }
+  }
+}

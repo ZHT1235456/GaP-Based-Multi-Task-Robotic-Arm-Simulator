@@ -1,0 +1,60 @@
+{
+  "version": 3,
+  "meta": { "name": "workpiece_sorting", "description": "Sort flanges and locator blocks into their assigned bins and recover from a missed grasp." },
+  "nodes": {
+    "observe": { "type": "subgraph", "ref": "look" },
+    "plan": { "type": "subgraph", "ref": "approach" },
+    "grasp": { "type": "subgraph", "ref": "close" },
+    "transfer": { "type": "subgraph", "ref": "place" },
+    "verify": { "type": "subgraph", "ref": "inspect" },
+    "recover": { "type": "subgraph", "ref": "remeasure" },
+    "done": { "type": "end", "status": "success" },
+    "abort": { "type": "end", "status": "failure" }
+  },
+  "edges": [["START", "observe"]],
+  "conditional_edges": {
+    "observe":  { "router_field": "exit", "mapping": { "found": "plan", "clear": "done", "fault": "abort" } },
+    "plan":     { "router_field": "exit", "mapping": { "aligned": "grasp", "unreachable": "abort", "fault": "abort" } },
+    "grasp":    { "router_field": "exit", "mapping": { "held": "transfer", "missed": "recover", "fault": "abort" } },
+    "transfer": { "router_field": "exit", "mapping": { "released": "verify", "fault": "abort" } },
+    "verify":   { "router_field": "exit", "mapping": { "inside": "observe", "outside": "abort", "fault": "abort" } },
+    "recover":  { "router_field": "exit", "mapping": { "localized": "plan", "exhausted": "abort", "fault": "abort" } }
+  },
+  "subgraphs": {
+    "look": {
+      "outputs": {"target_pose":{"$ref":"call.target_pose"}},
+      "skill": "workcell-perception", "nodes": { "call": { "type": "tool", "tool": "workcell.observe" } },
+      "edges": [["START", "call"], ["call", "END"]],
+      "exit": { "router_field": "outcome", "success_values": ["found", "clear"] }, "on_error": "fault"
+    },
+    "approach": {
+      "inputs": {"target_pose":"Se3Pose"},
+      "skill": "workcell-motion", "nodes": { "call": { "type": "tool", "tool": "workcell.approach", "inputs":{"target_pose":{"$ref":"in.target_pose"}} } },
+      "edges": [["START", "call"], ["call", "END"]],
+      "exit": { "router_field": "outcome", "success_values": ["aligned", "unreachable"] }, "on_error": "fault"
+    },
+    "close": {
+      "outputs": {"grip_offset":{"$ref":"call.grip_offset"}},
+      "skill": "workcell-grasp", "nodes": { "call": { "type": "tool", "tool": "workcell.grip" } },
+      "edges": [["START", "call"], ["call", "END"]],
+      "exit": { "router_field": "outcome", "success_values": ["held", "missed"] }, "on_error": "fault"
+    },
+    "place": {
+      "inputs": {"grip_offset":"Se3Pose"},
+      "skill": "workcell-motion", "nodes": { "call": { "type": "tool", "tool": "workcell.place", "inputs":{"grip_offset":{"$ref":"in.grip_offset"}} } },
+      "edges": [["START", "call"], ["call", "END"]],
+      "exit": { "router_field": "outcome", "success_values": ["released"] }, "on_error": "fault"
+    },
+    "inspect": {
+      "skill": "workcell-verification", "nodes": { "call": { "type": "tool", "tool": "workcell.verify" } },
+      "edges": [["START", "call"], ["call", "END"]],
+      "exit": { "router_field": "outcome", "success_values": ["inside", "outside"] }, "on_error": "fault"
+    },
+    "remeasure": {
+      "outputs": {"target_pose":{"$ref":"call.target_pose"}},
+      "skill": "workcell-perception", "nodes": { "call": { "type": "tool", "tool": "workcell.relocalize" } },
+      "edges": [["START", "call"], ["call", "END"]],
+      "exit": { "router_field": "outcome", "success_values": ["localized", "exhausted"] }, "on_error": "fault"
+    }
+  }
+}

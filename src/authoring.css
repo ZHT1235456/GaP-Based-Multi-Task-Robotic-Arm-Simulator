@@ -1,0 +1,74 @@
+.author-heading { padding: clamp(16px,2.5vh,30px) 0 15px }
+.author-heading p { margin-top: 5px; color: var(--muted); font-size: 13px }
+.author-columns { display: grid; grid-template-columns: minmax(260px, .68fr) minmax(0,1.5fr); gap: 16px; align-items: start; padding-bottom: 16px }
+.author-fields, .author-report-head, .author-report-body { padding: 17px clamp(14px,1.45vw,25px) }
+.result-actions { display:flex; align-items:center; gap:6px }
+.author-fields { display: flex; flex-direction: column; align-items: stretch }
+.author-fields label { display: block; color: #344f58; font-size: 13px; font-weight: 650; margin: 15px 0 6px }
+.author-fields > label:first-child { margin-top: 0 }
+.author-fields textarea, .author-fields select, .author-fields input { width: 100%; border: 1px solid #aec2c3; background: #f7faf9; color: #294650; border-radius: 5px; font: inherit; font-size: 13px; padding: 9px 10px }
+.author-fields textarea { resize: vertical; min-height: 95px; line-height: 1.7 }
+.author-fields :focus-visible { outline: 2px solid #267b7c; outline-offset: 2px }
+.author-fields #authorSeed { max-width: 135px; font-family: var(--mono) }
+.task-examples, .author-actions, .artifact-tabs { display: flex; gap: 5px; flex-wrap: wrap }
+.task-examples { margin-top: 7px }
+.task-examples button { padding: 3px 6px; color: #326c70; border-radius: 3px; border: 1px solid #c4d9d4; font-size: 11px }
+.author-hint, .generation-status, .revision-reason, .feedback-evidence, .seed-details { color: #566e76; font-size: 12px; line-height: 1.65 }
+.author-hint { margin-top: 7px }
+.author-actions { margin-top: 18px }
+.generation-status { color: #28686a; margin-top: 7px }
+.generation-status:empty { display:none }
+.generation-status.error, .author-warning { color: #994c3c }
+.author-report-head h3 { margin-block: 4px; font-size: 17px; line-height: 1.5 }
+.author-report-head p { font-size: 12px; color: #506d74; line-height: 1.6 }
+.author-report-head .author-method { font-size: 11px; color: #688185 }
+.report-metrics { border-block: 1px solid var(--border); overflow-x: auto }
+.report-metrics td, .report-metrics th { padding: 8px clamp(9px,1.4vw,22px); border-bottom: 0 }
+.report-metrics tr.chosen td { background: #e8f3ee }
+.report-metrics button { color: #225e65; font-size: 12px; font-weight: 650; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px }
+.report-version { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 14px }
+.report-version span { color: #55717a; font-size: 11px }
+.revision-reason, .feedback-evidence, .author-warning { margin-top: 7px }
+.feedback-evidence { padding: 6px 9px; border-left: 2px solid #c1813d; background: #f9f3eb; color: #765130 }
+.feedback-evidence code { font-size: .95em }
+.change-list { display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; padding: 0; margin: 9px 0; color: #3d626c; font: 11px/1.6 var(--mono) }
+.change-list li::before { content: '· '; color: #3b807d }
+.artifact-tabs { margin-top: 14px; align-items: end; border-bottom: 1px solid #c8d7d5 }
+.artifact-tabs button { color: #587076; padding: 7px 10px; border-bottom: 2px solid transparent; font: 12px var(--mono) }
+.artifact-tabs button[aria-pressed=true] { color: #1b675e; border-bottom-color: #387e72; background: #edf6f2 }
+.artifact-map { min-height: 295px; height: min(41vh,420px); border: 1px solid #d6e3e0; border-top: 0 }
+.artifact-map .policy-svg { padding-block: 7px }
+.source-pane pre, .node-source { margin: 0; padding: 14px; color: #dbe9eb; background: #213942; font: 12px/1.65 var(--mono); white-space: pre; overflow: auto; tab-size: 4; max-height: 380px }
+.node-source { margin-block: 8px; border-radius: 5px }
+.seed-details { margin-top: 9px }
+.seed-details summary { cursor: pointer }
+.seed-details p { font-family: var(--mono); overflow-wrap: anywhere; margin-block: 4px }
+.loaded-task { padding: 6px 10px; margin: -5px 0 8px; border-left: 3px solid #327471; color:#2d6262; background:#e5f1ed; font-size:12px; max-height: 3.6em; overflow:auto }
+.trial-task { max-width: 270px; overflow:hidden; text-overflow:ellipsis }
+.report-files { min-width: 0 }
+.author-line-options { display:grid; grid-template-columns:1fr 1fr; gap:5px 10px }
+.author-line-options[hidden] { display:none }
+.author-line-options label { min-width:0 }
+.author-line-options select { margin-top:4px; width:100%; max-width:100% }
+.author-line-options p { grid-column:1/-1 }
+@media(min-width:1100px) {
+  .author-report-body { display:grid; grid-template-columns:minmax(195px,.78fr) minmax(272px,1.15fr); gap:clamp(12px,1.4vw,25px) }
+  .report-version { flex-wrap:wrap; justify-content:flex-start; align-items:baseline }
+  .report-version span { flex-basis:100% }
+  .change-list { display:grid; gap:3px; overflow-wrap:anywhere }
+  .report-files .artifact-tabs { margin-top:0; gap:1px }
+  .artifact-tabs button { font-size:11px; padding-inline:5px }
+  .report-files .artifact-map { height:clamp(320px,39vh,425px) }
+}
+@media(max-width:850px) {
+  .author-columns { grid-template-columns:minmax(220px,.8fr) minmax(0,1.35fr); gap:10px }
+  .author-fields,.author-report-body,.author-report-head { padding:12px }
+  .artifact-tabs button { padding-inline:5px }
+  .topbar-inner { gap:8px }
+  .main-nav { gap:1px }
+}
+@media(max-width:680px) {
+  .author-columns { grid-template-columns:1fr }
+  .author-heading { padding-block:12px }
+  .author-fields textarea { min-height:75px }
+}

@@ -1,0 +1,213 @@
+% !TeX program = xelatex
+\documentclass[UTF8,11pt,a4paper,fontset=fandol]{ctexart}
+\usepackage[left=21mm,right=21mm,top=16mm,bottom=16mm,
+            includeheadfoot,headheight=15pt,headsep=6mm,footskip=10mm]{geometry}
+\usepackage{graphicx,booktabs,tabularx,array,caption,fancyhdr,fancyvrb}
+\usepackage{xcolor,tikz,hyperref}
+\usetikzlibrary{arrows.meta}
+\graphicspath{{figures/}}
+\setmainfont{TeX Gyre Pagella}
+\setsansfont{TeX Gyre Heros}
+\setmonofont{Latin Modern Mono}[Scale=MatchLowercase]
+\definecolor{ink}{HTML}{192F37}
+\definecolor{teal}{HTML}{185F61}
+\definecolor{slate}{HTML}{435D65}
+\definecolor{pale}{HTML}{EAF3F0}
+\definecolor{warm}{HTML}{88532C}
+\definecolor{warmbg}{HTML}{F8EFE4}
+\hypersetup{colorlinks=true,linkcolor=teal,urlcolor=teal,
+  pdftitle={基于GaP的机械臂多任务模拟软件开发日志},pdfauthor={朱华天，GPT-6.2 Astra},
+  pdfsubject={桌面机械臂多任务仿真、计算图和反馈修订},pdfdisplaydoctitle=true}
+\urlstyle{same}
+\setlength{\parindent}{2\ccwd}
+\setlength{\parskip}{3pt}
+\linespread{1.16}
+\setcounter{tocdepth}{1}
+\ctexset{section={format=\Large\sffamily\bfseries\color{teal},name={,},
+  number=\arabic{section},aftername=\hspace{.65em},beforeskip=11pt,afterskip=5pt},
+  subsection={format=\large\sffamily\bfseries\color{ink},name={,},
+  aftername=\hspace{.6em},beforeskip=8pt,afterskip=3pt}}
+\captionsetup{font={small},labelfont={bf,color=teal},labelsep=quad,
+  justification=raggedright,singlelinecheck=false,skip=5pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{slate}基于GaP的机械臂多任务模拟}
+\fancyhead[R]{\small\sffamily\color{slate}软件开发日志}
+\fancyfoot[R]{\small\sffamily\color{slate}\thepage}
+\renewcommand{\headrulewidth}{.35pt}
+\fancypagestyle{opening}{\fancyhf{}\fancyfoot[R]{\small\sffamily\color{slate}\thepage}\renewcommand{\headrulewidth}{0pt}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\port}[1]{\textcolor{teal}{\texttt{#1}}}
+\newcommand{\projecturl}{https://github.com/ZHT1235456/GaP-Based-Multi-Task-Robotic-Arm-Simulator}
+\newcommand{\paperref}{\hyperlink{ref-paper}{[1]}}
+\newcommand{\projectref}{\hyperlink{ref-gap}{[2]}}
+\raggedbottom
+
+\begin{document}
+\color{ink}
+\thispagestyle{opening}
+{\noindent\sffamily\bfseries\fontsize{21}{28}\selectfont 基于GaP的机械臂多任务模拟软件开发日志\par}
+\vspace{4pt}
+{\noindent 朱华天，GPT-6.2 Astra\par}
+{\noindent 2026年11月27日\par}
+{\noindent\small\sffamily\href{\projecturl}{\projecturl}\par}
+\vspace{7pt}
+
+\section{引言}
+本软件在 Windows 桌面上模拟一台带平行夹爪的机械臂。它可以从台面上拾取随机摆放的工件，可以在输送带停稳后按类分拣，也可以捏起短袖的布边完成三次翻折。在分拣工位输入一条中文任务，程序会生成计算图和判定代码。运行时，用户可以暂停或单步执行，对照机械臂的动作查看每个节点读到了什么、工件去了哪个料盒，以及一次抓取为何需要重试。
+
+GaP 是 Graph-as-Policy 的缩写。Chen 等人把感知、规划和控制技能组织成有向计算图，用这张图表示机器人执行任务的策略。控制边根据技能返回的结果选择下一步，数据边把位姿、类别等观测量交给后续技能。原研究使用多个编码智能体从技能库组装初始图，在仿真中改变工件和位姿，利用接触与状态反馈定位失败节点，再调整图的连线或参数。\paperref\ \projectref
+
+\begin{center}
+  \begin{minipage}{\linewidth}
+    \includegraphics[width=\linewidth]{workbench.png}
+    \captionof{figure}{桌面按颜色分拣，布局种子为 42。左侧是混放的工件与六个料盒，右侧是执行器当前使用的控制流图。}
+  \end{minipage}
+\end{center}
+
+图~\ref{fig:loop}给出了本软件的一个具体例子。种子 42 中的橙色定位块 B-02 在默认形状规则下进入 B 盒，切换为默认颜色规则后进入 A 盒。保持布局种子不变，可以在相同的初始位置比较这两项任务。
+
+\newpage
+\section{技术栈与计算图}
+我们先让执行器独立维护工件、夹爪和节点状态，再让渲染层读取这些状态。屏幕播放与批量试验调用同一个执行器，因此界面上的重试次数和生成报告里的失败出口可以逐项对照。
+
+\begin{center}
+\small\renewcommand{\arraystretch}{1.28}
+\begin{tabularx}{\linewidth}{@{}p{25mm}p{42mm}Y@{}}
+\toprule
+\textbf{组成} & \textbf{采用的技术} & \textbf{在软件中承担的工作} \\
+\midrule
+工位显示 & Three.js、Canvas 2D & 绘制机械臂、料盒、输送带和衣片，提供轴测、俯视和缩放。二维俯视也读取同一份工位状态。\\
+任务与策略 & JavaScript、JSON、专用小模型 & 从中文指令读出类别、数量、料盒和顺序，生成带端口和条件边的工作流。\\
+判定代码 & Python 语法、Lezer 解析器 & 把分盒、复测条件写入 Python 函数。应用在本机解析并执行这些判定表达式，可导出对应的源文件。\\
+桌面交付 & Vite、Tauri 2、Rust & Vite 构建前端，Tauri 将界面、模型和图片嵌入 Windows 程序，通过系统 WebView2 显示。\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection*{读懂一次抓取}
+在桌面的反馈恢复策略中，识别节点读出工件的颜色与位姿。分类节点用颜色计算目标盒，接近节点用位姿把夹爪移到抓取点。夹持成功后，放置节点读取目标盒和夹持偏移。若夹持检查返回抓偏，执行器进入近距复测，再回到接近节点。
+
+\begin{center}
+\begin{minipage}{\linewidth}\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,
+  skillnode/.style={draw=teal,rounded corners=2pt,fill=pale,line width=.65pt,
+    minimum width=22mm,minimum height=8mm,inner sep=2pt,font=\sffamily\small},
+  recover/.style={skillnode,draw=warm,fill=warmbg},
+  go/.style={->,draw=slate,line width=.7pt},
+  fb/.style={->,draw=warm,line width=.8pt},
+  wire/.style={->,dashed,draw=teal,line width=.8pt},
+  note/.style={font=\scriptsize,fill=white,inner sep=1.5pt}]
+  \node[skillnode] (see) at (1.3,2.6) {识别工件};
+  \node[skillnode] (bin) at (5.3,2.6) {计算目标盒};
+  \node[skillnode] (plan) at (9.3,2.6) {规划接近};
+  \node[skillnode] (grasp) at (9.3,0) {夹持检测};
+  \node[skillnode] (put) at (5.3,0) {分类放置};
+  \node[skillnode] (check) at (1.3,0) {复核入盒};
+  \node[recover] (retry) at (13.3,1.3) {重新定位};
+  \draw[go] (see)--node[note,above]{发现工件}(bin);
+  \draw[go] (bin)--node[note,above]{已选盒}(plan);
+  \draw[go] (plan)--node[note,right]{已对准}(grasp);
+  \draw[go] (grasp)--node[note,above]{夹持成功}(put);
+  \draw[go] (put)--node[note,above]{已松爪}(check);
+  \draw[go] (check)--node[note,right]{复核通过}(see);
+  \draw[fb] (grasp.east)-|node[note,pos=.38,above]{抓偏}(retry.south);
+  \draw[fb] (retry.north)|-node[note,pos=.68,above]{已复测}(plan.east);
+  \draw[wire] (see.north)--++(0,.49)-|node[note,pos=.30,above]{\texttt{part\_color}}(bin.north);
+  \draw[wire] (bin.south)--node[note,right]{\texttt{bin\_id}}(put.north);
+\end{tikzpicture}
+\captionof{figure}{桌面按颜色分拣的单件循环。实线表示控制转移，棕色支线用于抓偏恢复，虚线标出颜色和目标盒两条数据连接。}\label{fig:loop}
+\end{minipage}
+\end{center}
+
+用户可以在工作台切换到「数据流」，沿 \port{bin\_id} 找到计算料盒的节点。点击节点可查看实际执行的代码，打开「执行轨迹」可查看它在某次抓取中给出的盒号。
+
+\subsection*{节点里执行的代码}
+第 4 节的任务只选取红件和蓝件。下面是该任务导出的分盒函数，蓝件进入 A 盒，红件进入 E 盒。\port{routed} 是执行器用来选择下一条控制边的返回值。
+\begin{Verbatim}[fontsize=\small,frame=leftline,rulecolor=\color{teal},framesep=5pt,xleftmargin=1em]
+def run(ctx, part_color: str) -> Result:
+    bin_id = "A" if part_color == "blue" else "E"
+    return {"outcome": "routed", "bin_id": bin_id}
+\end{Verbatim}
+
+\newpage
+\section{三个工位的开发经过}
+\subsection*{从桌面分拣确定验收条件}
+第一步是建立带种子的随机台面。台面长 2.06 米、宽 1.30 米，六个料盒各有三个料位。每批生成 18 件工件，每种形状有三种颜色，每种颜色也分布在三种形状上。放置完成后，程序根据工件的落点、高度、轮廓和相邻工件的位置检查入盒结果。这样可以复查算出的盒号和实际放置位置是否一致。
+
+\begin{center}
+\small\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}l*{6}{>{\centering\arraybackslash}X}@{}}
+\toprule
+\textbf{默认去向} & \textbf{A} & \textbf{B} & \textbf{C} & \textbf{D} & \textbf{E} & \textbf{F}\\
+\midrule
+按形状 & 圆法兰 & 定位块 & 六角螺母 & 齿轮 & 三角板 & 轴套\\
+按颜色 & 橙 & 绿 & 黄 & 蓝 & 紫 & 红\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection*{在流水线上加入停带和换盒}
+\noindent\begin{minipage}[t]{.535\linewidth}\vspace{0pt}
+  \includegraphics[width=\linewidth]{conveyor.png}
+  \captionof{figure}{种子 42 的单批流水线试验。六个料盒各有三件同色、不同形状的工件。}
+\end{minipage}\hfill
+\begin{minipage}[t]{.425\linewidth}\vspace{0pt}
+  流水线复用桌面的抓取和放置技能。计算图的入口加入供料节点，工件触发光电定位点后停带，夹爪抬离带面后再送入下一件。定位点送出的工件编号随数据边传给识别节点。
+
+  整批结束时，程序检查入盒与漏分数量。连续供料模式累计这些数字，更换空盒后开始下一批。
+\end{minipage}
+
+\subsection*{为短袖建立折后复核}
+\noindent\begin{minipage}[t]{.535\linewidth}\vspace{0pt}
+  \includegraphics[width=\linewidth]{folding.png}
+  \captionof{figure}{第一折的衣片特写。夹爪提起袖边，虚线标出本次翻折所用的折线。}
+\end{minipage}\hfill
+\begin{minipage}[t]{.425\linewidth}\vspace{0pt}
+  短袖工位使用带折痕约束的衣片网格。执行器按预置策略依次内折两侧并上翻下摆，每一折都要完成定位、捏取、翻折、松爪与复核。
+
+  捏取点允许 8 毫米偏差。松爪后，程序检查边缘对位、轮廓和层高，通过后才开始下一折。使用种子 42 和反馈恢复策略，本次试验完成了全部三折。
+\end{minipage}
+
+\newpage
+\section{一次由仿真反馈触发的改图}
+在「任务生成」中选择流水线和离线专用小模型，将试验种子设为 42，带速设为 85 毫米每秒，输入下面的任务。
+
+\begin{quote}\color{teal}
+先把两个红色工件放进 E 盒，再把一个蓝色工件放进 A 盒，其余工件保持原位。
+\end{quote}
+
+指令编码器有 17\,566 个参数，负责读出对象、数量和顺序。程序把读出的目标编译为工作流与分盒脚本。另一个有 742 个参数的网络读取试跑统计，为候选改图动作排序。程序在相同的 20 个布局上比较图的版本，用另外 16 个布局检验选中的版本。
+
+\noindent\begin{minipage}[t]{.47\linewidth}\vspace{0pt}
+  \includegraphics[width=\linewidth,trim=0 45 0 0,clip]{graph-revision.png}
+  \captionof{figure}{任务生成页保留了失败样本、修改的控制边和新增的脚本，可据此复现 G1。}
+\end{minipage}\hfill
+\begin{minipage}[t]{.48\linewidth}\vspace{0pt}
+  \textbf{从失败样本找到原因。}
+  初始图 G0 在布局 448291 遇到红色定位块 B-02。夹爪的平面偏差为 13.3 毫米，落在 16 毫米容差内。抓向偏角为 $10.28^\circ$，超过定位块的 $10^\circ$ 容差，夹持节点返回抓偏。
+
+  \textbf{修订后再跑同一批布局。}
+  G1 增加复测判断节点，对定位块和三角板先做近距定位。若夹持仍失败，就沿恢复边重新定位和接近。分盒代码继续把红件送入 E 盒、蓝件送入 A 盒。程序保留了这次提高完成率的修订。
+\end{minipage}
+
+\begin{center}
+\small\renewcommand{\arraystretch}{1.20}
+\begin{tabularx}{\linewidth}{@{}Yccc@{}}
+\toprule
+\textbf{验证任务} & \textbf{G0 完成布局} & \textbf{G1 完成布局} & \textbf{G1 入盒件数}\\
+\midrule
+桌面按颜色分拣整批 & 0/16 & 16/16 & 288/288\\
+流水线按颜色分拣整批 & 0/16 & 16/16 & 288/288\\
+流水线按顺序取红、蓝件 & 8/16 & 16/16 & 48/48\\
+\bottomrule
+\end{tabularx}
+\end{center}
+{\small\noindent 表中记录独立仿真布局的结果。每个布局须满足全部件数、指定盒号与优先顺序，才计为完成。图版本、脚本和试验种子可以从任务生成页一起导出。\par}
+
+发布 v0.1.0 前，我们运行了 34 项自动测试，并把打包出的 EXE 单独放入空文件夹启动。桌面程序默认全屏，右上角可切回窗口模式。一次流水线整批试验实际入盒 18 件，漏分 0 件。
+
+\subsection*{参考资料}
+{\small\noindent\hypertarget{ref-paper}{[1]} Kaiyuan Chen 等，\emph{GaP: A Graph-as-Policy Multi-Agent Self-Learning Harness For Variational Automation Tasks}，2026。\href{https://arxiv.org/abs/2607.05369}{arXiv:2607.05369}。\par
+\noindent\hypertarget{ref-gap}{[2]} Graph-as-Policy 研究团队，项目演示与方法说明。\href{https://graph-robots.github.io/gap/}{graph-robots.github.io/gap/}。\par}
+\end{document}

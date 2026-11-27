@@ -1,0 +1,148 @@
+.policy-map {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.map-toolbar, .map-readout { padding-inline: clamp(12px, 1.3vw, 23px) }
+.map-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  gap: 10px;
+  border-bottom: 1px solid #e1e9e8;
+}
+.map-tabs { display: flex; gap: 3px; padding: 3px; background: #eaf0ef; border-radius: 6px }
+.map-tabs button { padding: 4px 12px; border-radius: 4px; color: #50696e; font-size: 12px; line-height: 1.4 }
+.map-tabs button[aria-pressed=true] { background: #fff; box-shadow: 0 1px 4px #23464720; color: #175f61; font-weight: 700 }
+.error-edges { display: flex; align-items: center; gap: 5px; color: #52696e; font-size: 11px; cursor: pointer }
+.error-edges input { accent-color: #267676; margin: 0 }
+.error-edges[hidden] { display: none }
+.map-stage {
+  flex: 1;
+  min-height: 228px;
+  position: relative;
+  background-color: #f7faf9;
+  background-image: radial-gradient(#cfdcda .65px, transparent .8px);
+  background-size: 12px 12px;
+}
+.policy-svg { display: block; position: absolute; inset: 0; width: 100%; height: 100%; padding: 4px 3px }
+.wire, .arrowhead, .wire-label { --line: #a6b9ba }
+.recovery.idle { --line: #b9a387 }
+.failure.idle { --line: #bdabad }
+.data.idle { --line: #95adb8 }
+.normal.used { --line: #6a9590 }
+.recovery.used { --line: #b28450 }
+.failure.used { --line: #b37b77 }
+.data.used { --line: #6190a8 }
+.normal.hot { --line: #167570 }
+.recovery.hot { --line: #9b5b18 }
+.failure.hot { --line: #ab3e3b }
+.data.hot { --line: #246987 }
+.wire { fill: none; stroke: var(--line); stroke-width: 1.35; stroke-linejoin: round }
+.wire.used { stroke-width: 1.9 }
+.wire.hot { stroke-width: 2.8 }
+.wire[data-port] { stroke-dasharray: 5 3 }
+.arrowhead path { fill: var(--line) }
+.wire-label, .port-wire-title, .port-wire-id { pointer-events: none; paint-order: stroke; stroke: #f7faf9; stroke-width: 3.5px; stroke-linejoin: round }
+.wire-label { fill: #516b70; font-size: 10.5px }
+.wire-label.recovery { fill: #88663d }
+.wire-label.failure { fill: #895c5d }
+.wire-label.hot { fill: var(--line); font-weight: 700 }
+.port-wire-title { fill: #385f6b; font-size: 13px; font-weight: 650 }
+.port-wire-id { fill: #5d7881; font: 10px var(--mono) }
+.map-node { cursor: pointer; outline: none }
+.map-node rect { fill: #fff; stroke: #9caeb1; stroke-width: 1.15 }
+.map-node text { pointer-events: none; fill: #314d55; font-size: 14px; font-weight: 600 }
+.map-node.terminal rect { fill: #eff4f3 }
+.map-node.terminal text { font-size: 12px }
+.map-node.visited rect { fill: #e3f0eb; stroke: #81a69d }
+.map-node.failure rect { fill: #f8f1ef; stroke: #bc9a98 }
+.map-node.current rect { fill: #246b69; stroke: #165956; stroke-width: 2 }
+.map-node.current text { fill: white }
+.map-node.current.failure rect { fill: #984a44; stroke: #773630 }
+.map-node:hover rect, .map-node:focus-visible rect { stroke: #277779; stroke-width: 2.5 }
+.map-readout { background: #fff; border-top: 1px solid #dce6e4; padding-block: 8px 10px }
+.map-readout > div { display: flex; justify-content: space-between; align-items: center; gap: 6px }
+.readout-title, .trace-open { font-size: 11px; font-weight: 600 }
+.readout-title { color: #526c73 }
+.trace-open { padding: 1px 0 1px 5px; color: #206b70; gap: 5px }
+.trace-open span { font: 500 10px var(--mono) }
+.readout-route { color: #284d54; font-size: 13px; font-weight: 650; margin: 4px 0 2px }
+.readout-detail { color: #566e75; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere }
+.map-readout code, .port-values code, .port-schema code, .routes code, .sample-outcome code, .trace-item code {
+  font-family: var(--mono);
+  font-size: .94em;
+  color: #335f6b;
+}
+.map-readout code { margin-right: 3px }
+.port-schema p, .sample-outcome, .trace-more p { font-size: 12px; line-height: 1.7; color: #475f68 }
+.port-schema p { padding: 4px 0 }
+.port-schema code { display: inline-block; margin-left: 5px }
+.port-values { display: grid; gap: 5px; margin: 6px 0 9px }
+.port-values > div { padding: 7px 10px; background: #ecf3f2; border-left: 2px solid #83a9a4; font-size: 12px }
+.port-values b { color: #376762; font-size: 11px; margin-right: 8px }
+.port-values span { margin-left: 7px; color: #546e76; font-size: 11px }
+.port-values p { font: 11px/1.7 var(--mono); color: #324e58; word-break: break-word; margin-top: 2px }
+.sample-outcome span { display: block; color: #5a7078 }
+.trace-caption { font-size: 12px; color: #4e6870; margin: 0 0 12px }
+.trace-item { border-top: 1px solid #dae5e3 }
+.trace-item summary { display: grid; grid-template-columns: 22px 1fr auto; align-items: baseline; gap: 10px; cursor: pointer; padding: 9px 2px }
+.trace-item summary:hover { background: #f1f6f4 }
+.trace-index, .trace-item time { font: 10px var(--mono); color: #617981 }
+.trace-item summary strong { font-size: 13px; color: #34565e }
+.trace-item.recovery summary strong { color: #85551e }
+.trace-item.failure summary strong { color: #964945 }
+.trace-item summary small { display: block; font-size: 11px; line-height: 1.55; color: #566e77; margin-top: 3px }
+.trace-item summary small code { margin-right: 5px }
+.trace-more { margin: 0 0 10px 32px; padding-inline-start: 10px; border-left: 2px solid #c8d8d6 }
+.trace-more > p + p { margin-top: 3px }
+@media(min-width: 1001px) {
+  .work-grid { grid-template-columns:minmax(0,1fr) clamp(280px,23vw,380px); gap:12px }
+}
+@media(min-width: 681px) and (max-width: 1000px) {
+  .work-grid { grid-template-columns:minmax(0,1fr) clamp(235px,28vw,280px) }
+  .stage-controls, .run-actions { gap: 6px }
+  .stage-controls .plain-btn { padding-inline: 8px }
+  .scene-head { flex-wrap: wrap }
+}
+@media(max-height: 820px) and (min-width: 681px) {
+  .task-switcher { margin-block: 10px 12px }
+  .task-card { height: 92px; grid-template-rows:minmax(0,1fr) }
+  .task-copy { gap: 3px; padding-block: 5px; min-height:0 }
+  .task-summary { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; line-height:1.35 }
+  .panel-head { min-height: 45px }
+  .map-toolbar { min-height: 37px }
+  .map-readout { padding-block: 5px 7px }
+  .policy-foot { padding-block: 9px }
+  .progress-track { margin-block: 6px 8px }
+  .log-strip { min-height: 36px; margin-top: 9px; padding-block: 7px }
+  .map-node text { font-size: 15px }
+  .wire-label { font-size: 11.5px }
+}
+@media(max-width: 680px) {
+  .map-stage { flex: none; height: min(88vw, 370px); min-height: 250px }
+  .stage-controls, .run-actions { gap: 5px }
+  .stage-controls .plain-btn { padding-inline: 8px }
+}
+
+.class-strip { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; padding:8px 15px; border-top:1px solid var(--border); background:#f9fbfa }
+.class-strip label { color:#475f67; font-size:11px; display:inline-flex; gap:7px; align-items:center; white-space:nowrap }
+.class-strip label[hidden] { display:none }
+.class-strip select { font-family:inherit; font-size:12px; font-weight:600; color:#214f52; background:#fff; border:1px solid #a8babb; border-radius:4px; padding:3px }
+.class-strip .scene-key { position:static; flex-wrap:wrap; gap:5px 12px; padding:0; border:0; background:none; font-size:12px; pointer-events:auto }
+.class-strip .scene-key span { gap:4px; white-space:nowrap }
+.class-strip .scene-key b { font-size:11px; color:#334e58 }
+.shape-sample { width:17px; height:17px; color:#52777a; flex-shrink:0 }
+.color-sample { width:12px; height:12px; border-radius:50%; box-shadow:inset 0 0 0 1px #172b371f }
+#focusScene { gap:5px; white-space:nowrap }
+#focusScene[aria-pressed=true] { background:#e1efec; color:#175e5a }
+#workPage.focus-scene .task-switcher,#workPage.focus-scene .policy-panel,#workPage.focus-scene .log-strip { display:none }
+#workPage.focus-scene .work-grid { grid-template-columns:minmax(0,1fr); margin-top:10px }
+@media(max-width:1100px) { #focusScene span { display:none } }
+@media(max-width:680px) {
+  .class-strip { padding:7px 10px; gap:6px 9px }
+  .class-strip .scene-key { gap:4px 9px }
+  #workPage.focus-scene .viewport { min-height:max(310px,calc(100dvh - 300px)) }
+}
